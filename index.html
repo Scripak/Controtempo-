@@ -62,6 +62,11 @@ header p{margin:6px 0 0;color:var(--mut);font-size:12px;letter-spacing:.24em;tex
 .pulse i:nth-child(even){height:12px;background:var(--acc)}
 .skin{border-radius:50%;width:42px;height:42px;padding:0;font-size:19px;flex:none}
 #lib{display:grid;gap:6px}#lib .book{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere}
+#exbox.full{display:flex;flex-direction:column;justify-content:safe center;gap:8px}
+.full>*{flex:none}.full>.row{justify-content:center}.full .scroll{width:100%;overflow-y:hidden}
+.full td{height:clamp(18px,calc((100dvh - 230px)/var(--rows,4)),84px);line-height:1}
+@media (max-height:560px){#exbox.full{gap:5px;padding-block:6px}.full #tip,.full #tip~.mut{display:none}.full h2{font-size:17px}.full button{padding-block:5px}.full #fbpm{font-size:22px}
+.full td{height:clamp(17px,calc((100dvh - 150px)/var(--rows,4) - 2px),64px);font-size:clamp(12px,4vh,22px)}.full td.x::after,.full td.acc::after{font-size:clamp(12px,4.5vh,26px)}.full th{font-size:12px;line-height:1.1}}
 </style>
 <main>
 <header><div><h1><span>contro</span>tempo</h1><div class="pulse" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p>studio di batteria</p></div></header>
@@ -141,7 +146,7 @@ function draw(){
  const n=cur.l[Object.keys(cur.l)[0]].length;
  let h="<tr><th></th>";for(let i=0;i<n;i++)h+="<th>"+(i%cur.spb?"·":i/cur.spb+1)+"</th>";h+="</tr>";
  for(const k of Object.keys(cur.l)){if(cur.cat=="Metronomo")break;h+="<tr><th>"+names[k]+"</th>";[...cur.l[k]].forEach((c,i)=>{h+=`<td data-s="${i}" class="${i%cur.spb?"":"b"} ${k!="H"&&c!="."?(c=="X"?"acc":c):""}">${k=="H"&&c!="."?c:""}</td>`});h+="</tr>"}
- $("grid").innerHTML=h;$("name").textContent=cur.name;$("tip").textContent=cur.tip;
+ $("grid").innerHTML=h;$("grid").style.setProperty("--rows",Math.max(1,Object.keys(cur.l).length));$("name").textContent=cur.name;$("tip").textContent=cur.tip;
  $("groove").hidden=cur.cat!="Fill";
  $("best").textContent=best[cur.name]?"Record pulito: "+best[cur.name]+" BPM":"Nessun record salvato";
 }
@@ -312,4 +317,10 @@ setBpm(bpm);
 </script>
 
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script>
+<script>
+{const b=document.createElement("button");b.textContent="⬇ Installa app";b.style.justifySelf="start";b.hidden=true;document.querySelector("header").after(b);let ask;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();ask=e;b.hidden=false});
+b.onclick=async()=>{if(!ask)return;ask.prompt();await ask.userChoice;ask=null;b.hidden=true};
+addEventListener("appinstalled",()=>b.hidden=true)}
+</script>
 </body></html>
