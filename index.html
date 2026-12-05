@@ -66,6 +66,7 @@ header p{margin:6px 0 0;color:var(--mut);font-size:12px;letter-spacing:.24em;tex
  <div class="row"><span class="bpm" id="bpm">70</span><span class="mut">BPM</span><button id="play">▶ Avvia</button><button id="m">−1</button><button id="p">+1</button><button id="tap">Tap tempo</button></div>
  <input type="range" id="range" min="30" max="240" value="70" aria-label="BPM">
  <div class="row">
+  <label>Suddivisione del click <select id="sub"><option value="1">Quarti</option><option value="2">Ottavi</option><option value="3">Terzine</option><option value="4">Sedicesimi</option><option value="6">Sestine</option></select></label>
   <label>Aumento <select id="auto"><option value="0">spento</option><option value="2">+2 BPM ogni 4 battute</option><option value="5">+5 BPM ogni 4 battute</option></select></label>
   <label>Battute mute <select id="gap"><option value="0">nessuna</option><option value="4">1 ogni 4</option><option value="2">1 ogni 2</option></select></label>
  </div>
@@ -155,7 +156,7 @@ function schedule(){
   const l=grooving?base:cur.l,n=cur.l[Object.keys(cur.l)[0]].length,g=+$("gap").value,mute=g&&bar%g==g-1;
   const gs=grooving?Math.floor(step*16/n):step;
   if(!mute){
-   if($("click").getAttribute("aria-pressed")=="true"&&step%cur.spb==0)tone(next,step==0?1760:1175,.05,.5,"square");
+   if($("click").getAttribute("aria-pressed")=="true"&&step%cur.spb==0){tone(next,step==0?1760:1175,.05,.5,"square");const su=+$("sub").value;for(let i=1;i<su&&i/su<(n-step)/cur.spb;i++)tone(next+i*60/bpm/su,880,.03,.18,"square")}
    if($("snd").getAttribute("aria-pressed")=="true"&&cur.cat!="Metronomo")for(const k in l){if(k=="H")continue;
      if(!grooving)hit(k,l[k][step]=="."?"":l[k][step],next)||0}
    if(grooving&&$("snd").getAttribute("aria-pressed")=="true"&&step%cur.spb==0){const b=step/cur.spb;hit("C","x",next);hit("C","x",next+30/bpm);hit(b%2?"R":"K","X",next)}
