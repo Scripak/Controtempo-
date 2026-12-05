@@ -42,11 +42,13 @@ input[type=number],input[inputmode]{font:inherit;width:72px;padding:8px;backgrou
 .full td{height:clamp(30px,9vh,90px);font-size:clamp(15px,3vw,30px)}.full td.x::after,.full td.acc::after{font-size:clamp(16px,3.5vw,36px)}.full th{font-size:14px}
 #fbpm{font:700 28px var(--font);min-width:3ch;text-align:center}
 .page{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
-main{padding-bottom:190px}
+main{padding-bottom:200px}
+#big{font:800 clamp(110px,40vw,220px)/1 Unbounded,var(--font);text-align:center;border:3px solid var(--line);border-radius:18px;padding-block:18px;color:var(--mut);font-variant-numeric:tabular-nums}
+#big.on{border-color:var(--acc);color:var(--fg)}#big.one{background:var(--acc);color:var(--on)}
 #dock{position:fixed;left:0;right:0;bottom:0;z-index:15;background:var(--panel);border-top:1px solid var(--line);display:grid;gap:8px;padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 #dock>div{display:flex;gap:6px;justify-content:center;align-items:center;width:100%;max-width:728px;margin:auto}
 #dock button{padding:10px 8px;min-width:44px}#nav button{flex:1 1 auto;font-size:14px;padding-inline:4px!important}#dbpm{font:700 26px var(--font);min-width:3ch;text-align:center}
-#dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--mut)}#dots i.on{background:var(--acc);border-color:var(--acc)}
+#dots i{width:22px;height:22px;border-radius:50%;border:2px solid var(--mut)}#dots i.on{background:var(--acc);border-color:var(--acc)}
 #sigs{display:grid;gap:6px;grid-template-columns:1fr 1fr}
 .ed td{cursor:pointer;height:36px}.ed table{width:auto}.ed td{width:32px;min-width:32px}.ed th:first-child{width:76px}
 input[type=text]{font:inherit;padding:9px;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;min-width:0;flex:1}
@@ -220,7 +222,7 @@ let lastEx=ex[0];
 const el=(t,a={},...c)=>{const e=Object.assign(document.createElement(t),a);e.append(...c);return e};
 const main=document.querySelector("main"),metro=$("range").closest("section"),pe=el("div",{className:"page"}),pm=el("div",{className:"page"}),pl=el("div",{className:"page"});
 pe.append($("exbox"),$("list").closest("section"));
-pm.append(metro,el("section",{},el("h2",{textContent:"Tempo"}),el("div",{id:"sigs"})));
+pm.append(el("div",{id:"big",textContent:"–"}),metro,el("section",{},el("h2",{textContent:"Tempo"}),el("div",{id:"sigs"})));
 pl.append($("stand"));main.append(pe,pm,pl);
 $("exbox").insertBefore(el("div",{className:"row"},$("snd"),$("groove")),$("grid").parentElement);
 $("play2").parentElement.remove();
@@ -234,7 +236,7 @@ function show(i){if(i==1)setTimeout(list);pages.forEach(([,p],j)=>{p.hidden=i!=j
 pages.forEach(([t],i)=>nav.append(btn(t,()=>show(i))));
 const tap=btn("Tap",()=>$("tap").click());
 document.body.append(el("div",{id:"dock"},el("div",{id:"dots"}),el("div",{},dplay,btn("−5",()=>setBpm(bpm-5)),btn("−1",()=>setBpm(bpm-1)),el("b",{id:"dbpm"}),btn("+1",()=>setBpm(bpm+1)),btn("+5",()=>setBpm(bpm+5)),tap),nav));
-function dots(b){const l=Math.ceil(cur.l[Object.keys(cur.l)[0]].length/cur.spb),d=$("dots");if(d.children.length!=l)d.replaceChildren(...Array.from({length:l},()=>el("i")));[...d.children].forEach((x,i)=>x.classList.toggle("on",i==b-1));$("dplay").textContent=on?"■":"▶"}
+function dots(b){const l=Math.ceil(cur.l[Object.keys(cur.l)[0]].length/cur.spb),d=$("dots");if(d.children.length!=l)d.replaceChildren(...Array.from({length:l},()=>el("i")));[...d.children].forEach((x,i)=>x.classList.toggle("on",i==b-1));const g=$("big");if(g){g.textContent=b>0&&on?b:"–";g.className=on&&b>0?(b==1?"on one":"on"):""}$("dplay").textContent=on?"■":"▶"}
 const st=start,sp=stop;start=()=>{st();dots(1)};stop=()=>{sp();dots(0)};
 $("play").onclick=()=>on?stop():start();
 ["play","m","p","tap"].forEach(i=>$(i).hidden=true);
