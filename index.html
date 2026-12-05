@@ -66,6 +66,7 @@ header p{margin:6px 0 0;color:var(--mut);font-size:12px;letter-spacing:.24em;tex
  <div class="row"><span class="bpm" id="bpm">70</span><span class="mut">BPM</span><button id="play">▶ Avvia</button><button id="m">−1</button><button id="p">+1</button><button id="tap">Tap tempo</button></div>
  <input type="range" id="range" min="30" max="240" value="70" aria-label="BPM">
  <div class="row">
+  <label>Suono <select id="voice"><option value="beep">Bip elettronico</option><option value="wood">Woodblock</option><option value="bell">Campanaccio</option><option value="stick">Bacchette</option><option value="hat">Charleston</option></select></label>
   <label>Suddivisione del click <select id="sub"><option value="1">Quarti</option><option value="2">Ottavi</option><option value="3">Terzine</option><option value="4">Sedicesimi</option><option value="6">Sestine</option></select></label>
   <label>Aumento <select id="auto"><option value="0">spento</option><option value="2">+2 BPM ogni 4 battute</option><option value="5">+5 BPM ogni 4 battute</option></select></label>
   <label>Battute mute <select id="gap"><option value="0">nessuna</option><option value="4">1 ogni 4</option><option value="2">1 ogni 2</option></select></label>
@@ -142,7 +143,8 @@ function draw(){
 }
 function list(){
  $("tabs").innerHTML="";["Rullante","Indipendenza","Fill","Miei"].forEach(c=>{const b=document.createElement("button");b.textContent=c;b.setAttribute("aria-pressed",c==cat);b.onclick=()=>{cat=c;list()};$("tabs").append(b)});
- $("list").innerHTML="";if(cat=="Miei"&&!ex.some(e=>e.cat=="Miei"))$("list").textContent="Nessun esercizio tuo. Crealo nella pagina Editor.";const sig=$("sigs");if(sig)sig.innerHTML="";ex.filter(e=>e.cat==cat||(sig&&e.cat=="Metronomo")).forEach(e=>{const b=document.createElement("button");b.textContent=e.name;b.setAttribute("aria-pressed",e==cur);b.onclick=()=>{const was=on;stop();cur=e;draw();list();if(was)start()};(e.cat=="Metronomo"?sig:$("list"))?.append(b)});
+ $("list").innerHTML="";if(cat=="Miei"&&!ex.some(e=>e.cat=="Miei"))$("list").textContent="Nessun esercizio tuo. Crealo nella pagina Editor.";const sig=$("sigs");if(sig)sig.innerHTML="";ex.filter(e=>e.cat==cat||(sig&&e.cat=="Metronomo")).forEach(e=>{const b=document.createElement("button");b.textContent=e.name;b.setAttribute("aria-pressed",e==cur);b.onclick=()=>{const was=on;stop();if(e.cat=="Metronomo"){if(cur.cat!="Metronomo")lastEx=cur;cur=cur==e?lastEx:e}else cur=e;draw();list();if(was)start()};(e.cat=="Metronomo"?sig:$("list"))?.append(b)});
+ if(sig){const d=cur.cat=="Metronomo"?lastEx:cur,b=document.createElement("button");b.textContent="Con batteria: "+d.name;b.style.gridColumn="1/-1";b.setAttribute("aria-pressed",cur.cat!="Metronomo");b.onclick=()=>{if(cur==d)return;const was=on;stop();cur=d;draw();list();if(was)start()};sig.prepend(b)}
 }
 function tone(t,f,d,v,type="sine"){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f<400)o.frequency.exponentialRampToValueAtTime(f*.5,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}
 function hiss(t,f,d,v){const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noise;q.type="highpass";q.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(q).connect(g).connect(ac.destination);s.start(t);s.stop(t+d)}
@@ -150,13 +152,20 @@ function hit(k,c,t){const v=c=="X"?1:.5;
  if(k=="K")tone(t,120,.18,v);else if(k=="R"){hiss(t,1500,.12,v*.5);tone(t,190,.08,v*.4)}
  else if(k=="T")tone(t,260,.2,v*.7);else if(k=="M")tone(t,200,.22,v*.7);else if(k=="F")tone(t,130,.28,v*.8);
  else if(k=="C")hiss(t,7000,.04,v*.4);else if(k=="A")hiss(t,5000,.25,v*.2);else if(k=="P")hiss(t,9000,.03,.3)}
+// livello: 0 primo colpo, 1 movimento, 2 suddivisione
+function clk(t,l){const v=$("voice").value,g=[.8,.55,.22][l],m=[1.5,1,.75][l];
+ if(v=="wood"){tone(t,900*m,.045,g,"triangle");tone(t,1850*m,.02,g*.5)}
+ else if(v=="bell"){tone(t,560*m,.12,g*.35,"square");tone(t,845*m,.1,g*.3,"square")}
+ else if(v=="stick"){hiss(t,2500*m,.025,g*1.4);tone(t,2200*m,.015,g*.5,"triangle")}
+ else if(v=="hat")hiss(t,[4000,7000,9500][l],[.1,.05,.025][l],g)
+ else tone(t,[1760,1175,880][l],[.05,.05,.03][l],[.5,.5,.18][l],"square")}
 function schedule(){
  while(next<ac.currentTime+.12){
   const grooving=cur.cat=="Fill"&&$("groove").getAttribute("aria-pressed")=="true"&&bar%4<3;
   const l=grooving?base:cur.l,n=cur.l[Object.keys(cur.l)[0]].length,g=+$("gap").value,mute=g&&bar%g==g-1;
   const gs=grooving?Math.floor(step*16/n):step;
   if(!mute){
-   if($("click").getAttribute("aria-pressed")=="true"&&step%cur.spb==0){tone(next,step==0?1760:1175,.05,.5,"square");const su=+$("sub").value;for(let i=1;i<su&&i/su<(n-step)/cur.spb;i++)tone(next+i*60/bpm/su,880,.03,.18,"square")}
+   if($("click").getAttribute("aria-pressed")=="true"&&step%cur.spb==0){clk(next,step==0?0:1);const su=+$("sub").value;for(let i=1;i<su&&i/su<(n-step)/cur.spb;i++)clk(next+i*60/bpm/su,2)}
    if($("snd").getAttribute("aria-pressed")=="true"&&cur.cat!="Metronomo")for(const k in l){if(k=="H")continue;
      if(!grooving)hit(k,l[k][step]=="."?"":l[k][step],next)||0}
    if(grooving&&$("snd").getAttribute("aria-pressed")=="true"&&step%cur.spb==0){const b=step/cur.spb;hit("C","x",next);hit("C","x",next+30/bpm);hit(b%2?"R":"K","X",next)}
@@ -168,7 +177,8 @@ function schedule(){
 }
 const rawHit=hit;hit=(k,c,t)=>{if(c)rawHit(k,c,t)};
 function frame(){if(!on)return;while(queue.length&&queue[0].t<=ac.currentTime){const q=queue.shift();document.querySelectorAll("td.now").forEach(e=>e.classList.remove("now"));document.querySelectorAll(`td[data-s="${q.s}"]`).forEach(e=>e.classList.add("now"));dots(q.beat);$("status").textContent=`Battuta ${q.bar+1} · movimento ${q.beat}${q.grooving?" · groove":""}${q.mute?" · MUTA, tieni il tempo":""}`}requestAnimationFrame(frame)}
-function start(){ac=ac||new AudioContext();ac.resume();if(!noise){noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+function audio(){ac=ac||new AudioContext();ac.resume();if(!noise){noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}}
+function start(){audio();
  on=true;step=bar=0;queue=[];next=ac.currentTime+.08;timer=setInterval(schedule,25);$("play").textContent="■ Ferma";frame()}
 function stop(){on=false;clearInterval(timer);$("play").textContent="▶ Avvia";$("status").textContent="Pronto";if($("dots"))dots(0);document.querySelectorAll("td.now").forEach(e=>e.classList.remove("now"))}
 $("play").onclick=()=>on?stop():start();
@@ -217,7 +227,7 @@ $("play2").parentElement.remove();
 const btn=(t,f)=>el("button",{textContent:t,onclick:f});
 const dplay=btn("▶",()=>on?stop():start());dplay.id="dplay";
 const nav=el("div",{id:"nav"}),pages=[["Esercizi",pe],["Metronomo",pm],["Leggio",pl]];
-function show(i){pages.forEach(([,p],j)=>{p.hidden=i!=j;nav.children[j].setAttribute("aria-pressed",i==j)});
+function show(i){if(i==1)setTimeout(list);pages.forEach(([,p],j)=>{p.hidden=i!=j;nav.children[j].setAttribute("aria-pressed",i==j)});
  if(i==0&&cur.cat=="Metronomo"){const was=on;stop();cur=lastEx;cat=cur.cat;draw();list();if(was)start()}
  else if(cur.cat!="Metronomo")lastEx=cur;
  scrollTo(0,0);if(i==3&&doc)go(page)}
@@ -278,6 +288,9 @@ const skin=btn("",()=>setSkin(document.documentElement.dataset.skin=="light"?"da
 function setSkin(v){document.documentElement.dataset.skin=v;skin.textContent=v=="light"?"☾":"☀";skin.setAttribute("aria-label",v=="light"?"Sfondo scuro":"Sfondo chiaro");try{localStorage.setItem("ct_skin",v)}catch(e){}}
 let sk="dark";try{sk=localStorage.getItem("ct_skin")||"dark"}catch(e){}
 skin.className="skin";document.querySelector("header").append(skin);setSkin(sk);
+try{$("voice").value=localStorage.getItem("ct_voice")||"beep"}catch(e){}
+if(!$("voice").value)$("voice").value="beep";
+$("voice").onchange=()=>{try{localStorage.setItem("ct_voice",$("voice").value)}catch(e){}if(!on){audio();clk(ac.currentTime+.05,0);clk(ac.currentTime+.35,1)}};
 setBpm(bpm);
 </script>
 
