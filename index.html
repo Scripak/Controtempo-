@@ -61,6 +61,7 @@ header p{margin:6px 0 0;color:var(--mut);font-size:12px;letter-spacing:.24em;tex
 .pulse i{width:18px;height:4px;border-radius:2px;background:var(--line)}
 .pulse i:nth-child(even){height:12px;background:var(--acc)}
 .skin{border-radius:50%;width:42px;height:42px;padding:0;font-size:19px;flex:none}
+#lib{display:grid;gap:6px}#lib .book{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere}
 </style>
 <main>
 <header><div><h1><span>contro</span>tempo</h1><div class="pulse" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p>studio di batteria</p></div></header>
@@ -86,8 +87,9 @@ header p{margin:6px 0 0;color:var(--mut);font-size:12px;letter-spacing:.24em;tex
 </section>
 <section><div class="row" id="tabs"></div><div id="list"></div></section>
 <section id="stand"><h2>Leggio per libri e spartiti</h2>
- <div class="mut">Apri un PDF dal tuo dispositivo. Il file resta lì e va riscelto quando riapri l'app.</div>
+ <div class="mut">Apri un PDF dal tuo dispositivo: ne resta una copia nell'app, solo su questo dispositivo, e la ritrovi qui sotto.</div>
  <input type="file" id="file" accept="application/pdf,.pdf" aria-label="Scegli un PDF">
+ <div id="lib"></div>
  <div id="msg" class="mut" aria-live="polite"></div>
  <div id="viewer" hidden>
   <div class="row"><button id="prev">‹ Indietro</button><label>Pagina <input id="pg" type="number" min="1" value="1"></label><span id="tot" class="mut"></span><button id="next">Avanti ›</button><button id="zo" aria-label="Rimpicciolisci">Zoom −</button><button id="zi" aria-label="Ingrandisci">Zoom +</button></div>
@@ -197,12 +199,25 @@ async function render(){const d=doc,n=page;const pgo=await d.getPage(n);if(d!=do
  const w=($("wrap").clientWidth||320)*zoom,v=pgo.getViewport({scale:w/pgo.getViewport({scale:1}).width}),r=Math.min(devicePixelRatio||1,2),c=$("cv");
  c.width=v.width*r;c.height=v.height*r;c.style.width=v.width+"px";c.style.maxWidth="none";
  task=pgo.render({canvasContext:c.getContext("2d"),viewport:v,transform:[r,0,0,r,0,0]});task.promise.catch(()=>{});}
-function go(n){if(!doc)return;$("wrap").scrollTop=0;page=Math.max(1,Math.min(doc.numPages,n||1));$("pg").value=page;showNotes();render()}
-$("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;$("msg").textContent="Apertura in corso…";
- try{doc=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise}catch(x){$("msg").textContent="Non riesco ad aprire il file. Controlla che sia un PDF senza password e che la connessione sia attiva.";return}
- fname=f.name;$("msg").textContent="";$("viewer").hidden=false;$("tot").textContent="di "+doc.numPages;
+function go(n){if(!doc)return;setTimeout(()=>{try{localStorage.setItem("ct_page_"+fname,page)}catch(e){}});$("wrap").scrollTop=0;page=Math.max(1,Math.min(doc.numPages,n||1));$("pg").value=page;showNotes();render()}
+async function openPdf(name,blob){$("msg").textContent="Apertura in corso…";
+ try{doc=await pdfjsLib.getDocument({data:await blob.arrayBuffer()}).promise}catch(x){$("msg").textContent="Non riesco ad aprire il file. Controlla che sia un PDF senza password e che il lettore sia stato caricato (la prima volta serve internet).";return false}
+ fname=name;$("msg").textContent="";$("viewer").hidden=false;$("tot").textContent="di "+doc.numPages;
  if(cur.cat!="Metronomo"){const was=on;stop();lastEx=cur;cur=ex.find(x=>x.cat=="Metronomo");draw();list();if(was)start()}
- go(1)};
+ let p=1;try{p=+localStorage.getItem("ct_page_"+name)||1}catch(e){}
+ go(p);return true}
+// libreria: copie dei PDF in IndexedDB, solo su questo dispositivo
+function idb(mode,fn){return new Promise((ok,ko)=>{const r=indexedDB.open("controtempo",1);r.onupgradeneeded=()=>r.result.createObjectStore("pdf");r.onerror=()=>ko(r.error);
+ r.onsuccess=()=>{const db=r.result,t=db.transaction("pdf",mode),q=fn(t.objectStore("pdf"));t.oncomplete=()=>{db.close();ok(q.result)};t.onerror=t.onabort=()=>{db.close();ko(t.error)}}})}
+async function library(){const box=$("lib");let keys=[];try{keys=await idb("readonly",o=>o.getAllKeys())}catch(e){}
+ box.replaceChildren(...keys.map(k=>{const row=document.createElement("div"),o=document.createElement("button"),d=document.createElement("button");row.className="row";o.textContent="📄 "+k;o.className="book";d.textContent="Rimuovi";
+  o.onclick=async()=>{try{await openPdf(k,await idb("readonly",s=>s.get(k)))}catch(e){$("msg").textContent="Copia non leggibile. Scegli di nuovo il file."}};
+  d.onclick=async()=>{if(d.textContent=="Rimuovi"){d.textContent="Conferma";return}try{await idb("readwrite",s=>s.delete(k))}catch(e){}library()};
+  row.append(o,d);return row}))}
+$("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!await openPdf(f.name,f))return;
+ try{await idb("readwrite",o=>o.put(f,f.name));navigator.storage?.persist?.()}catch(x){$("msg").textContent="Aperto, ma non sono riuscito a conservarne una copia (forse manca spazio)."}
+ e.target.value="";library()};
+library();
 $("prev").onclick=()=>go(page-1);$("next").onclick=()=>go(page+1);$("pg").onchange=e=>go(+e.target.value);
 $("zi").onclick=()=>{zoom=Math.min(3,zoom+.25);go(page)};$("zo").onclick=()=>{zoom=Math.max(.5,zoom-.25);go(page)};
 $("play2").onclick=()=>on?stop():start();$("m2").onclick=()=>setBpm(bpm-5);$("p2").onclick=()=>setBpm(bpm+5);
